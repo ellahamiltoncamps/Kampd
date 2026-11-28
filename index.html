@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kampd | Beach volleyball camps</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f8f5;color:#14332d;font:1rem/1.5 system-ui,sans-serif}header{background:#123d34;color:#fff;padding:3rem max(6vw,1rem)}header strong{font-size:1.4rem;color:#c8f57d}h1{font-size:clamp(2rem,6vw,4rem);line-height:1.04;margin:1rem 0}header p{margin:0}main{max-width:75rem;margin:auto;padding:2rem 1rem}form,section{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}label{display:grid;gap:.35rem;font-weight:600}input,select{font:inherit;padding:.65rem;border:1px solid #68857c;border-radius:.45rem;background:white;color:inherit;width:100%}article{background:white;border:1px solid #b7cbc2;border-radius:.8rem;padding:1.2rem}h2{font-size:1.25rem;margin:.4rem 0}article p{margin:.45rem 0}a{color:#14604d;font-weight:650}a+a{margin-left:1rem}small{font-size:.9rem}
+</style>
+<header><strong>Kampd</strong><h1>Upcoming beach volleyball camps</h1><p>NCAA Division I prospect and elite camp directory</p></header>
+<main>
+<form id="filters"><label>School or camp<input id="search" type="search" placeholder="Search camps"></label><label>State<select id="state"><option value="">All states</option></select></label><label>Starting on or after<input id="date" type="date"></label></form>
+<p id="summary" role="status"></p><section id="camps" aria-label="Camp results"></section>
+</main>
+<script>
+const longBeach = {
+  school:'Long Beach State', camp_name:'Spring Prospect Camp', city:'Long Beach', state:'CA',
+  price_usd:225, price_note:'early registration', eligibility:'Open to anyone interested',
+  registration_status:'Availability unverified',
+  registration_url:'https://lbsu.volleyballlife.com/tournaments/upcoming',
+  source_url:'https://longbeachstate.com/sports/2018/9/19/beach-volleyball-camps'
+};
+const previewCamps = [
+  {school:'Hawaiʻi Mānoa', camp_name:'Prospect Camp', start_date:'2026-11-29', venue:'Kalapaki Beach',
+   city:'Līhuʻe', state:'HI', eligibility:'Girls ages 14–18', price_usd:125,
+   registration_status:'Almost full at last check',
+   registration_url:'https://www.ussportscamps.com/volleyball/ussc/beach-volleyball-camp-hawaii'},
+  ...['2027-01-23','2027-02-20','2027-04-03'].map(start_date => ({...longBeach,start_date}))
+];
+let camps = previewCamps;
+let dataStatus = 'Loading live listings…';
+const search = document.querySelector('#search');
+const state = document.querySelector('#state');
+const date = document.querySelector('#date');
+const results = document.querySelector('#camps');
+const summary = document.querySelector('#summary');
+const displayDate = value => new Date(value + 'T00:00:00Z').toLocaleDateString('en-US', {
+  dateStyle:'medium', timeZone:'UTC'
+});
+function updateStates() {
+  state.replaceChildren(new Option('All states', ''));
+  for (const code of [...new Set(camps.map(camp => camp.state).filter(Boolean))].sort()) {
+    state.add(new Option(code, code));
+  }
+}
+function addText(parent, tag, value) {
+  if (!value) return;
+  const node = document.createElement(tag);
+  node.textContent = value;
+  parent.append(node);
+}
+function addLink(parent, label, href) {
+  if (!href || !URL.canParse(href) || !['https:', 'http:'].includes(new URL(href).protocol)) return;
+  const link = document.createElement('a');
+  link.href = href;
+  link.textContent = label;
+  parent.append(link);
+}
+function render() {
+  const query = search.value.trim().toLocaleLowerCase();
+  const filtered = camps.filter(camp =>
+    (!state.value || camp.state === state.value) &&
+    (!date.value || camp.start_date >= date.value) &&
+    [camp.school, camp.camp_name].join(' ').toLocaleLowerCase().includes(query)
+  );
+  summary.textContent = (filtered.length ? filtered.length + ' camp dates' : 'No camps match your filters') +
+    ' · ' + dataStatus;
+  results.replaceChildren();
+  for (const camp of filtered) {
+    const card = document.createElement('article');
+    addText(card, 'strong', displayDate(camp.start_date));
+    addText(card, 'h2', camp.school + ' · ' + camp.camp_name);
+    addText(card, 'p', [camp.venue, camp.city, camp.state].filter(Boolean).join(', '));
+    addText(card, 'p', camp.eligibility);
+    addText(card, 'p', [camp.price_usd == null ? null : '$' + camp.price_usd, camp.price_note].filter(Boolean).join(' '));
+    addText(card, 'p', camp.registration_status);
+    addLink(card, 'Registration', camp.registration_url);
+    addLink(card, 'Camp details', camp.source_url);
+    results.append(card);
+  }
+}
+document.querySelector('#filters').addEventListener('input', render);
+document.querySelector('#filters').addEventListener('submit', event => event.preventDefault());
+async function loadCamps() {
+  updateStates();
+  render();
+  try {
+    const response = await fetch(
+      'https://sugcdsmatynofeuyyshj.supabase.co/rest/v1/kampd_public_camps?order=start_date.asc,school.asc',
+      {headers:{apikey:'sb_publishable_AlSchHUh2ItbWp7mzniohQ_NS3X6TVz'}}
+    );
+    if (!response.ok) throw new Error('Live listings unavailable');
+    const rows = await response.json();
+    if (!Array.isArray(rows)) throw new Error('Unexpected camp data');
+    camps = rows;
+    dataStatus = 'Live listings';
+    updateStates();
+  } catch {
+    dataStatus = 'Live listings unavailable · Showing November 28 preview';
+  }
+  render();
+}
+loadCamps();
+</script>
+</html>
